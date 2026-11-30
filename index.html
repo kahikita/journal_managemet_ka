@@ -914,8 +914,7 @@
  </div>
  <div style="display:flex;flex-wrap:wrap;gap:8px;">
  <button id="saveSettingsBtn" type="button" class="btn btn-sm btn-pri">設定を保存</button>
- <button id="testSyncGasBtn" type="button" class="btn btn-sm btn-soft">接続テスト・同期（読込）</button>
- <button id="pushAllGasBtn" type="button" class="btn btn-sm btn-out">全データをGASへ送信</button>
+ <button id="testSyncGasBtn" type="button" class="btn btn-sm btn-soft">最新データを同期</button>
  </div>
 
  <div class="sub-box">
@@ -946,7 +945,7 @@
  <li>Googleスプレッドシートを新規作成し、「拡張機能」→「Apps Script」を開く。</li>
  <li>下の <code>Code.gs</code> を貼り付けて保存（既存のコードは上書き）。</li>
  <li>「デプロイ」→「新しいデプロイ」→種類「ウェブアプリ」、アクセスできるユーザー「全員」でデプロイ。</li>
- <li>発行されたURLを上の欄へ貼り付けて「接続テスト・同期」を押す。</li>
+ <li>発行されたURLを上の欄へ貼り付けて「最新データを同期」を押す。</li>
  </ol>
  <p class="m-sub" style="margin:0;">Driveへ保存されたPDFは自動で「リンクを知っている全員が閲覧可」に設定され、文献削除時はDrive側のPDFも自動でゴミ箱へ移動します。</p>
  <pre id="gasCodeBlock" class="code-pre"></pre>
@@ -1025,7 +1024,7 @@
  ' var o = {};',
  ' h.forEach(function(k, i) {',
  ' if (!k) return; var v = r[i];',
- ' if (aF.indexOf(k) !== -1) o[k] = v ? String(v).split(",").map(function(s){return s.trim();}).filter(Boolean) : [];',
+ ' if (aF.indexOf(k) !== -1) { var sv = String(v || "").trim(); if (sv && sv[0] === "[") { try { var arr = JSON.parse(sv); if (Array.isArray(arr)) { o[k] = arr.map(function(s){return String(s).trim();}).filter(Boolean); return; } } catch(e){} } o[k] = sv ? sv.split(",").map(function(s){return s.replace(/^[\[\]"]+|[\[\]"]+$/g,"").trim();}).filter(Boolean) : []; }',
  ' else if (bF.indexOf(k) !== -1) o[k] = (v === true || String(v).toLowerCase() === "true");',
  ' else if (nF.indexOf(k) !== -1) o[k] = Number(v) || 0;',
  ' else o[k] = (v !== undefined && v !== null) ? String(v) : "";',
@@ -1144,7 +1143,32 @@
  const el = {};
  const genId = (p) => p + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
- const normTag = (t) => String(t || '').trim().replace(/^#+/, '').replace(/\s+/g, ' ');
+ const normTag = (t) => String(t || '')
+ .replace(/^[\s\[\]"'「」]+|[\s\[\]"'「」]+$/g, '')
+ .replace(/^#+/, '')
+ .replace(/\s+/g, ' ')
+ .trim();
+
+ function parseStrArray(raw, mapper) {
+ const out = [];
+ const pushItem = (v) => {
+ if (Array.isArray(v)) { v.forEach(pushItem); return; }
+ const s = String(v || '').trim();
+ if (!s) return;
+ if (s.startsWith('[') && s.endsWith(']')) {
+ try {
+ const parsed = JSON.parse(s);
+ if (Array.isArray(parsed)) { parsed.forEach(pushItem); return; }
+ } catch (_) {}
+ }
+ s.split(/[,、]/).forEach(part => {
+ const clean = mapper ? mapper(part) : part.replace(/^[\s\[\]"']+|[\s\[\]"']+$/g, '').trim();
+ if (clean) out.push(clean);
+ });
+ };
+ pushItem(raw);
+ return Array.from(new Set(out));
+ }
  const cleanDoi = (s) => String(s || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '').replace(/[.,;)\]]+$/, '').trim();
  const fmtBytes = (b) => !b ? '0 B' : b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
  const fmtDate = (iso) => {
@@ -1166,7 +1190,7 @@
 
  function normPaper(r) {
  r = r || {};
- const tags = Array.isArray(r.tags) ? r.tags.map(normTag).filter(Boolean) : String(r.tags || '').split(/[,、]/).map(normTag).filter(Boolean);
+ const tags = parseStrArray(r.tags, normTag);
  return {
  id: String(r.id || genId('pp')),
  title: String(r.title || '').trim(),
@@ -1193,7 +1217,7 @@
 
  function normWord(r) {
  r = r || {};
- const pids = Array.isArray(r.paperIds) ? r.paperIds.map(String).filter(Boolean) : String(r.paperIds || '').split(',').map(s => s.trim()).filter(Boolean);
+ const pids = parseStrArray(r.paperIds);
  return {
  id: String(r.id || genId('wd')),
  term: String(r.term || '').trim(),
@@ -1532,7 +1556,12 @@
  if (!data || data.ok === false) throw new Error((data && data.error) || '同期失敗');
  let push = false;
  if (Array.isArray(data.papers)) {
- const m = new Map(data.papers.filter(x => x && x.id).map(x => [x.id, normPaper(x)]));
+ const m = new Map();
+ data.papers.filter(x => x && x.id).forEach(x => {
+ const np = normPaper(x);
+ if (Array.isArray(x.tags) && x.tags.some(t => /^[\["]|[\]"]$/.test(String(t || '').trim()))) push = true;
+ m.set(x.id, np);
+ });
  state.papers.forEach(lp => {
  const rp = m.get(lp.id);
  if (!rp || Date.parse(lp.updatedAt || 0) > Date.parse(rp.updatedAt || 0)) { m.set(lp.id, lp); push = true; }
@@ -2455,12 +2484,7 @@
  state.settings.geminiApiKey = el.settingsGeminiKey.value.trim();
  saveSettingsLocal(); await syncFromGas(false);
  };
- el.pushAllGasBtn.onclick = async () => {
- state.settings.gasUrl = el.settingsGasUrl.value.trim(); saveSettingsLocal();
- if (!state.settings.gasUrl) { toast('GAS URLを入力してください', 'error'); return; }
- try { await gasPost({ action: 'syncAll', papers: state.papers, glossary: state.words }); toast('全データをGASへ送信しました', 'success'); }
- catch (err) { toast('送信エラー: ' + err.message, 'error'); }
- };
+
  el.exportJsonBtn.onclick = () => {
  const b = new Blob([JSON.stringify({ version: 4, exportedAt: new Date().toISOString(), papers: state.papers, glossary: state.words }, null, 2)], { type: 'application/json' });
  downloadBlob(b, 'paperbase_backup_' + new Date().toISOString().slice(0, 10) + '.json');
