@@ -1024,7 +1024,7 @@
  ' var o = {};',
  ' h.forEach(function(k, i) {',
  ' if (!k) return; var v = r[i];',
- ' if (aF.indexOf(k) !== -1) { var sv = String(v || "").trim(); if (sv && sv[0] === "[") { try { var arr = JSON.parse(sv); if (Array.isArray(arr)) { o[k] = arr.map(function(s){return String(s).trim();}).filter(Boolean); return; } } catch(e){} } o[k] = sv ? sv.split(",").map(function(s){return s.replace(/^[\[\]"]+|[\[\]"]+$/g,"").trim();}).filter(Boolean) : []; }',
+ ' if (aF.indexOf(k) !== -1) { var sv = String(v || "").trim(); if (sv && sv[0] === "[") { try { var arr = JSON.parse(sv); if (Array.isArray(arr)) { o[k] = arr.map(function(s){return String(s).trim();}).filter(Boolean); return; } } catch(e){} } o[k] = sv ? sv.split(",").map(function(s){return s.replace(/^[\\\[\\\]"]+|[\\\[\\\]"]+$/g,"").trim();}).filter(Boolean) : []; }',
  ' else if (bF.indexOf(k) !== -1) o[k] = (v === true || String(v).toLowerCase() === "true");',
  ' else if (nF.indexOf(k) !== -1) o[k] = Number(v) || 0;',
  ' else o[k] = (v !== undefined && v !== null) ? String(v) : "";',
