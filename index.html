@@ -900,7 +900,7 @@
  <div id="settingsModal" class="backdrop hidden" role="dialog" aria-modal="true">
  <div class="dialog wide">
  <div class="m-head">
- <div><h2 class="m-title">GAS連携・設定</h2><p class="m-sub">スプレッドシート（Papers / Glossary）同期・Drive保存・Excel/JSON書き出し</p></div>
+ <div><h2 class="m-title">GAS連携・設定</h2><p class="m-sub">スプレッドシート同期・Drive保存・Excel出力・バックアップ</p></div>
  <button id="closeSettingsBtn" type="button" class="ico-btn" aria-label="閉じる">&times;</button>
  </div>
  <div class="m-body">
@@ -919,15 +919,22 @@
  </div>
 
  <div class="sub-box">
- <span class="sub-t">データ書き出し・バックアップ（Excel / JSON）</span>
+ <span class="sub-t">データ書き出し（Excel）</span>
  <div style="display:flex;flex-wrap:wrap;gap:8px;">
  <button id="exportExcelAllBtn" type="button" class="btn btn-sm btn-em">Excel出力（全体）</button>
  <button id="exportExcelFilteredBtn" type="button" class="btn btn-sm btn-out">Excel出力（選択中）</button>
- <button id="exportJsonBtn" type="button" class="btn btn-sm btn-out">JSONバックアップ保存</button>
- <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
- <button id="importJsonBtn" type="button" class="btn btn-sm btn-out">JSONバックアップ復元</button>
  </div>
  <p class="m-sub" style="margin:0;">「全体」は登録済みの全データ、「選択中」は画面で検索・絞り込み中のデータだけを「文献一覧」「重要単語」の2シート形式で出力します。</p>
+ </div>
+
+ <div class="sub-box">
+ <span class="sub-t">バックアップ・復元（JSON）</span>
+ <div style="display:flex;flex-wrap:wrap;gap:8px;">
+ <button id="exportJsonBtn" type="button" class="btn btn-sm btn-out">バックアップ保存（JSON）</button>
+ <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
+ <button id="importJsonBtn" type="button" class="btn btn-sm btn-out">バックアップ復元（JSON）</button>
+ </div>
+ <p class="m-sub" style="margin:0;">登録済みの全データ（文献一覧・重要単語・タグ）を1つのJSONファイルに保存し、端末移行や万一の際に復元できます。</p>
  </div>
 
  <div class="sub-box">
