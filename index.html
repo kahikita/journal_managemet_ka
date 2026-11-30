@@ -588,7 +588,7 @@
  <div class="meta-acts">
  <button id="paperExcelExportBtn" type="button" class="xl-chip" title="Excel（.xlsx）書き出し">
  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
- <span id="paperExcelExportLabel">全件をExcel出力</span>
+ <span id="paperExcelExportLabel">Excel出力（全体）</span>
  </button>
  <button id="addSamplePapersInlineBtn" type="button" class="link-btn acc">+ サンプル文献を追加</button>
  </div>
@@ -676,7 +676,7 @@
  <div class="meta-acts">
  <button id="wordExcelExportBtn" type="button" class="xl-chip" title="Excel（.xlsx）書き出し">
  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
- <span id="wordExcelExportLabel">全件をExcel出力</span>
+ <span id="wordExcelExportLabel">Excel出力（全体）</span>
  </button>
  <button id="addSampleWordsInlineBtn" type="button" class="link-btn acc">+ サンプル単語を追加</button>
  </div>
@@ -921,13 +921,13 @@
  <div class="sub-box">
  <span class="sub-t">データ書き出し・バックアップ（Excel / JSON）</span>
  <div style="display:flex;flex-wrap:wrap;gap:8px;">
- <button id="exportExcelAllBtn" type="button" class="btn btn-sm btn-em">Excel出力（全データ一括）</button>
- <button id="exportExcelFilteredBtn" type="button" class="btn btn-sm btn-out">Excel出力（現在の検索・絞り込み結果のみ）</button>
+ <button id="exportExcelAllBtn" type="button" class="btn btn-sm btn-em">Excel出力（全体）</button>
+ <button id="exportExcelFilteredBtn" type="button" class="btn btn-sm btn-out">Excel出力（選択中）</button>
  <button id="exportJsonBtn" type="button" class="btn btn-sm btn-out">JSONバックアップ保存</button>
  <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
  <button id="importJsonBtn" type="button" class="btn btn-sm btn-out">JSONバックアップ復元</button>
  </div>
- <p class="m-sub" style="margin:0;">「全データ一括」は登録済みの全件、「検索・絞り込み結果のみ」は画面で抽出中のデータだけを「文献一覧」「重要単語」の2シート形式で出力します。</p>
+ <p class="m-sub" style="margin:0;">「全体」は登録済みの全データ、「選択中」は画面で検索・絞り込み中のデータだけを「文献一覧」「重要単語」の2シート形式で出力します。</p>
  </div>
 
  <div class="sub-box">
@@ -985,134 +985,134 @@
  'const WORD_COLS = ["id","term","reading","category","meaning","note","paperIds","pinned","createdAt","updatedAt"];',
  '',
  'function getSheet_(name, cols) {',
- '  var ss = SpreadsheetApp.getActiveSpreadsheet();',
- '  var sh = ss.getSheetByName(name) || ss.insertSheet(name);',
- '  if (sh.getLastRow() === 0) { sh.appendRow(cols); sh.setFrozenRows(1); }',
- '  else {',
- '    var h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0];',
- '    cols.forEach(function(c){ if (h.indexOf(c) === -1) { sh.getRange(1, h.length + 1).setValue(c); h.push(c); } });',
- '  }',
- '  return sh;',
+ ' var ss = SpreadsheetApp.getActiveSpreadsheet();',
+ ' var sh = ss.getSheetByName(name) || ss.insertSheet(name);',
+ ' if (sh.getLastRow() === 0) { sh.appendRow(cols); sh.setFrozenRows(1); }',
+ ' else {',
+ ' var h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0];',
+ ' cols.forEach(function(c){ if (h.indexOf(c) === -1) { sh.getRange(1, h.length + 1).setValue(c); h.push(c); } });',
+ ' }',
+ ' return sh;',
  '}',
  'function getFolder_() {',
- '  var it = DriveApp.getFoldersByName(DRIVE_FOLDER);',
- '  return it.hasNext() ? it.next() : DriveApp.createFolder(DRIVE_FOLDER);',
+ ' var it = DriveApp.getFoldersByName(DRIVE_FOLDER);',
+ ' return it.hasNext() ? it.next() : DriveApp.createFolder(DRIVE_FOLDER);',
  '}',
  'function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }',
  'function trashPdfByUrl_(url) {',
- '  var u = String(url || "").trim();',
- '  if (!u) return;',
- '  var m = u.match(/\\/d\\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/);',
- '  if (!m || !m[1]) return;',
- '  try {',
- '    var file = DriveApp.getFileById(m[1]);',
- '    var parents = file.getParents();',
- '    var isManaged = false;',
- '    while (parents.hasNext()) {',
- '      if (parents.next().getName() === DRIVE_FOLDER) { isManaged = true; break; }',
- '    }',
- '    if (isManaged) file.setTrashed(true);',
- '  } catch (_) {}',
+ ' var u = String(url || "").trim();',
+ ' if (!u) return;',
+ ' var m = u.match(/\\/d\\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/);',
+ ' if (!m || !m[1]) return;',
+ ' try {',
+ ' var file = DriveApp.getFileById(m[1]);',
+ ' var parents = file.getParents();',
+ ' var isManaged = false;',
+ ' while (parents.hasNext()) {',
+ ' if (parents.next().getName() === DRIVE_FOLDER) { isManaged = true; break; }',
+ ' }',
+ ' if (isManaged) file.setTrashed(true);',
+ ' } catch (_) {}',
  '}',
  'function toObj_(r, h, aF, bF, nF) {',
- '  var o = {};',
- '  h.forEach(function(k, i) {',
- '    if (!k) return; var v = r[i];',
- '    if (aF.indexOf(k) !== -1) o[k] = v ? String(v).split(",").map(function(s){return s.trim();}).filter(Boolean) : [];',
- '    else if (bF.indexOf(k) !== -1) o[k] = (v === true || String(v).toLowerCase() === "true");',
- '    else if (nF.indexOf(k) !== -1) o[k] = Number(v) || 0;',
- '    else o[k] = (v !== undefined && v !== null) ? String(v) : "";',
- '  });',
- '  return o;',
+ ' var o = {};',
+ ' h.forEach(function(k, i) {',
+ ' if (!k) return; var v = r[i];',
+ ' if (aF.indexOf(k) !== -1) o[k] = v ? String(v).split(",").map(function(s){return s.trim();}).filter(Boolean) : [];',
+ ' else if (bF.indexOf(k) !== -1) o[k] = (v === true || String(v).toLowerCase() === "true");',
+ ' else if (nF.indexOf(k) !== -1) o[k] = Number(v) || 0;',
+ ' else o[k] = (v !== undefined && v !== null) ? String(v) : "";',
+ ' });',
+ ' return o;',
  '}',
  'function toRow_(o, h, aF, bF) {',
- '  return h.map(function(k) {',
- '    if (aF.indexOf(k) !== -1) return Array.isArray(o[k]) ? o[k].join(", ") : String(o[k] || "");',
- '    if (bF.indexOf(k) !== -1) return o[k] ? "true" : "false";',
- '    return (o[k] !== undefined && o[k] !== null) ? String(o[k]) : "";',
- '  });',
+ ' return h.map(function(k) {',
+ ' if (aF.indexOf(k) !== -1) return Array.isArray(o[k]) ? o[k].join(", ") : String(o[k] || "");',
+ ' if (bF.indexOf(k) !== -1) return o[k] ? "true" : "false";',
+ ' return (o[k] !== undefined && o[k] !== null) ? String(o[k]) : "";',
+ ' });',
  '}',
  'function readAll_(n, c, a, b, num) {',
- '  var sh = getSheet_(n, c), lr = sh.getLastRow(); if (lr <= 1) return [];',
- '  var h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
- '  return sh.getRange(2, 1, lr - 1, h.length).getValues().filter(function(r){return r[0];}).map(function(r){return toObj_(r, h, a, b, num);});',
+ ' var sh = getSheet_(n, c), lr = sh.getLastRow(); if (lr <= 1) return [];',
+ ' var h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
+ ' return sh.getRange(2, 1, lr - 1, h.length).getValues().filter(function(r){return r[0];}).map(function(r){return toObj_(r, h, a, b, num);});',
  '}',
  'function upsert_(n, c, item, a, b) {',
- '  var sh = getSheet_(n, c), h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
- '  var row = toRow_(item, h, a, b), lr = sh.getLastRow();',
- '  if (lr > 1) {',
- '    var ids = sh.getRange(2, 1, lr - 1, 1).getValues().map(function(r){return String(r[0]);});',
- '    var idx = ids.indexOf(String(item.id));',
- '    if (idx !== -1) {',
- '      if (n === PAPER_SHEET) {',
- '        var pdfCol = h.indexOf("pdfUrl");',
- '        if (pdfCol !== -1) {',
- '          var oldUrl = String(sh.getRange(idx + 2, pdfCol + 1).getValue() || "").trim();',
- '          var newUrl = String(item.pdfUrl || "").trim();',
- '          if (oldUrl && oldUrl !== newUrl) trashPdfByUrl_(oldUrl);',
- '        }',
- '      }',
- '      sh.getRange(idx + 2, 1, 1, h.length).setValues([row]); return;',
- '    }',
- '  }',
- '  sh.appendRow(row);',
+ ' var sh = getSheet_(n, c), h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
+ ' var row = toRow_(item, h, a, b), lr = sh.getLastRow();',
+ ' if (lr > 1) {',
+ ' var ids = sh.getRange(2, 1, lr - 1, 1).getValues().map(function(r){return String(r[0]);});',
+ ' var idx = ids.indexOf(String(item.id));',
+ ' if (idx !== -1) {',
+ ' if (n === PAPER_SHEET) {',
+ ' var pdfCol = h.indexOf("pdfUrl");',
+ ' if (pdfCol !== -1) {',
+ ' var oldUrl = String(sh.getRange(idx + 2, pdfCol + 1).getValue() || "").trim();',
+ ' var newUrl = String(item.pdfUrl || "").trim();',
+ ' if (oldUrl && oldUrl !== newUrl) trashPdfByUrl_(oldUrl);',
+ ' }',
+ ' }',
+ ' sh.getRange(idx + 2, 1, 1, h.length).setValues([row]); return;',
+ ' }',
+ ' }',
+ ' sh.appendRow(row);',
  '}',
  'function remove_(n, c, id) {',
- '  var sh = getSheet_(n, c), lr = sh.getLastRow(); if (lr <= 1) return;',
- '  var h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
- '  var ids = sh.getRange(2, 1, lr - 1, 1).getValues().map(function(r){return String(r[0]);});',
- '  var idx = ids.indexOf(String(id));',
- '  if (idx !== -1) {',
- '    if (n === PAPER_SHEET) {',
- '      var pdfCol = h.indexOf("pdfUrl");',
- '      if (pdfCol !== -1) trashPdfByUrl_(sh.getRange(idx + 2, pdfCol + 1).getValue());',
- '    }',
- '    sh.deleteRow(idx + 2);',
- '  }',
+ ' var sh = getSheet_(n, c), lr = sh.getLastRow(); if (lr <= 1) return;',
+ ' var h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
+ ' var ids = sh.getRange(2, 1, lr - 1, 1).getValues().map(function(r){return String(r[0]);});',
+ ' var idx = ids.indexOf(String(id));',
+ ' if (idx !== -1) {',
+ ' if (n === PAPER_SHEET) {',
+ ' var pdfCol = h.indexOf("pdfUrl");',
+ ' if (pdfCol !== -1) trashPdfByUrl_(sh.getRange(idx + 2, pdfCol + 1).getValue());',
+ ' }',
+ ' sh.deleteRow(idx + 2);',
+ ' }',
  '}',
  'function replaceAll_(n, c, items, a, b) {',
- '  var sh = getSheet_(n, c), h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
- '  var lr = sh.getLastRow();',
- '  if (n === PAPER_SHEET && lr > 1) {',
- '    var oldRows = readAll_(PAPER_SHEET, PAPER_COLS, ["tags"], [], ["rating"]);',
- '    var keepUrls = {};',
- '    (items || []).forEach(function(it){ if (it && it.pdfUrl) keepUrls[String(it.pdfUrl).trim()] = true; });',
- '    oldRows.forEach(function(oldIt){ var u = String(oldIt.pdfUrl || "").trim(); if (u && !keepUrls[u]) trashPdfByUrl_(u); });',
- '  }',
- '  if (lr > 1) sh.getRange(2, 1, lr - 1, h.length).clearContent();',
- '  if (items && items.length) sh.getRange(2, 1, items.length, h.length).setValues(items.map(function(it){return toRow_(it, h, a, b);}));',
+ ' var sh = getSheet_(n, c), h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
+ ' var lr = sh.getLastRow();',
+ ' if (n === PAPER_SHEET && lr > 1) {',
+ ' var oldRows = readAll_(PAPER_SHEET, PAPER_COLS, ["tags"], [], ["rating"]);',
+ ' var keepUrls = {};',
+ ' (items || []).forEach(function(it){ if (it && it.pdfUrl) keepUrls[String(it.pdfUrl).trim()] = true; });',
+ ' oldRows.forEach(function(oldIt){ var u = String(oldIt.pdfUrl || "").trim(); if (u && !keepUrls[u]) trashPdfByUrl_(u); });',
+ ' }',
+ ' if (lr > 1) sh.getRange(2, 1, lr - 1, h.length).clearContent();',
+ ' if (items && items.length) sh.getRange(2, 1, items.length, h.length).setValues(items.map(function(it){return toRow_(it, h, a, b);}));',
  '}',
  'function doGet() {',
- '  try { return out_({ ok: true, status: "ok", papers: readAll_(PAPER_SHEET, PAPER_COLS, ["tags"], [], ["rating"]), glossary: readAll_(GLOSSARY_SHEET, WORD_COLS, ["paperIds"], ["pinned"], []) }); }',
- '  catch (e) { return out_({ ok: false, error: e.message }); }',
+ ' try { return out_({ ok: true, status: "ok", papers: readAll_(PAPER_SHEET, PAPER_COLS, ["tags"], [], ["rating"]), glossary: readAll_(GLOSSARY_SHEET, WORD_COLS, ["paperIds"], ["pinned"], []) }); }',
+ ' catch (e) { return out_({ ok: false, error: e.message }); }',
  '}',
  'function doPost(e) {',
- '  try {',
- '    var b = JSON.parse((e && e.postData && e.postData.contents) || "{}");',
- '    if (b.action === "uploadPdf") {',
- '      var raw = b.base64Data || b.base64 || b.pdfData || b.data || "";',
- '      var str = String(raw);',
- '      var clean = (str.indexOf(",") !== -1 ? str.split(",")[1] : str).replace(/\\s/g, "");',
- '      if (!clean) return out_({ ok: false, error: "PDFデータが空のため保存を中止しました" });',
- '      var bytes = Utilities.base64Decode(clean);',
- '      if (!bytes || bytes.length === 0) return out_({ ok: false, error: "PDFのデコード結果が0バイトのため保存を中止しました" });',
- '      var safe = String(b.fileName || ("paper_" + Date.now() + ".pdf")).replace(/[\\\\/:*?"<>|]/g, "_");',
- '      var f = getFolder_().createFile(Utilities.newBlob(bytes, "application/pdf", safe));',
- '      f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);',
- '      return out_({ ok: true, url: f.getUrl(), fileId: f.getId() });',
- '    }',
- '    if (b.action === "syncAll") {',
- '      if (Array.isArray(b.papers)) replaceAll_(PAPER_SHEET, PAPER_COLS, b.papers, ["tags"], []);',
- '      var gl = Array.isArray(b.glossary) ? b.glossary : (Array.isArray(b.words) ? b.words : null);',
- '      if (gl) replaceAll_(GLOSSARY_SHEET, WORD_COLS, gl, ["paperIds"], ["pinned"]);',
- '      return out_({ ok: true });',
- '    }',
- '    if (b.action === "savePaper" && b.paper && b.paper.id) { upsert_(PAPER_SHEET, PAPER_COLS, b.paper, ["tags"], []); return out_({ ok: true }); }',
- '    if (b.action === "deletePaper" && b.id) { remove_(PAPER_SHEET, PAPER_COLS, b.id); return out_({ ok: true }); }',
- '    if (b.action === "saveWord" && b.word && b.word.id) { upsert_(GLOSSARY_SHEET, WORD_COLS, b.word, ["paperIds"], ["pinned"]); return out_({ ok: true }); }',
- '    if (b.action === "deleteWord" && b.id) { remove_(GLOSSARY_SHEET, WORD_COLS, b.id); return out_({ ok: true }); }',
- '    return out_({ ok: false, error: "Unknown action" });',
- '  } catch (err) { return out_({ ok: false, error: err.message }); }',
+ ' try {',
+ ' var b = JSON.parse((e && e.postData && e.postData.contents) || "{}");',
+ ' if (b.action === "uploadPdf") {',
+ ' var raw = b.base64Data || b.base64 || b.pdfData || b.data || "";',
+ ' var str = String(raw);',
+ ' var clean = (str.indexOf(",") !== -1 ? str.split(",")[1] : str).replace(/\\s/g, "");',
+ ' if (!clean) return out_({ ok: false, error: "PDFデータが空のため保存を中止しました" });',
+ ' var bytes = Utilities.base64Decode(clean);',
+ ' if (!bytes || bytes.length === 0) return out_({ ok: false, error: "PDFのデコード結果が0バイトのため保存を中止しました" });',
+ ' var safe = String(b.fileName || ("paper_" + Date.now() + ".pdf")).replace(/[\\\\/:*?"<>|]/g, "_");',
+ ' var f = getFolder_().createFile(Utilities.newBlob(bytes, "application/pdf", safe));',
+ ' f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);',
+ ' return out_({ ok: true, url: f.getUrl(), fileId: f.getId() });',
+ ' }',
+ ' if (b.action === "syncAll") {',
+ ' if (Array.isArray(b.papers)) replaceAll_(PAPER_SHEET, PAPER_COLS, b.papers, ["tags"], []);',
+ ' var gl = Array.isArray(b.glossary) ? b.glossary : (Array.isArray(b.words) ? b.words : null);',
+ ' if (gl) replaceAll_(GLOSSARY_SHEET, WORD_COLS, gl, ["paperIds"], ["pinned"]);',
+ ' return out_({ ok: true });',
+ ' }',
+ ' if (b.action === "savePaper" && b.paper && b.paper.id) { upsert_(PAPER_SHEET, PAPER_COLS, b.paper, ["tags"], []); return out_({ ok: true }); }',
+ ' if (b.action === "deletePaper" && b.id) { remove_(PAPER_SHEET, PAPER_COLS, b.id); return out_({ ok: true }); }',
+ ' if (b.action === "saveWord" && b.word && b.word.id) { upsert_(GLOSSARY_SHEET, WORD_COLS, b.word, ["paperIds"], ["pinned"]); return out_({ ok: true }); }',
+ ' if (b.action === "deleteWord" && b.id) { remove_(GLOSSARY_SHEET, WORD_COLS, b.id); return out_({ ok: true }); }',
+ ' return out_({ ok: false, error: "Unknown action" });',
+ ' } catch (err) { return out_({ ok: false, error: err.message }); }',
  '}'
  ].join('\n');
 
@@ -1839,7 +1839,7 @@
  const list = getFilteredPapers();
  const tot = state.papers.length;
  el.paperCountText.textContent = list.length === tot ? '全 ' + tot + ' 件の文献' : tot + ' 件中 ' + list.length + ' 件を表示';
- el.paperExcelExportLabel.textContent = isPaperFiltered() ? ('絞り込み結果 ' + list.length + '件をExcel出力') : '全件をExcel出力';
+ el.paperExcelExportLabel.textContent = isPaperFiltered() ? 'Excel出力（選択中）' : 'Excel出力（全体）';
 
  if (!list.length) {
  el.papersGrid.innerHTML = '';
@@ -1905,7 +1905,7 @@
  const list = getFilteredWords();
  const tot = state.words.length;
  el.wordCountText.textContent = list.length === tot ? '全 ' + tot + ' 件の重要単語' : tot + ' 件中 ' + list.length + ' 件を表示';
- el.wordExcelExportLabel.textContent = isWordFiltered() ? ('絞り込み結果 ' + list.length + '件をExcel出力') : '全件をExcel出力';
+ el.wordExcelExportLabel.textContent = isWordFiltered() ? 'Excel出力（選択中）' : 'Excel出力（全体）';
 
  if (!list.length) {
  el.wordsGrid.innerHTML = '';
@@ -2177,11 +2177,8 @@
  el.settingsAutoSync.checked = state.settings.autoSync !== false;
  el.settingsDriveAutoSave.checked = state.settings.driveAutoSave !== false;
  el.settingsGeminiKey.value = state.settings.geminiApiKey || '';
- const fp = getFilteredPapers().length, fw = getFilteredWords().length;
- el.exportExcelAllBtn.textContent = 'Excel出力（全データ一括：文献' + state.papers.length + '件・単語' + state.words.length + '件）';
- el.exportExcelFilteredBtn.textContent = (isPaperFiltered() || isWordFiltered())
- ? ('Excel出力（絞り込み結果のみ：文献' + fp + '件・単語' + fw + '件）')
- : 'Excel出力（現在の検索・絞り込み結果のみ）';
+ el.exportExcelAllBtn.textContent = 'Excel出力（全体）';
+ el.exportExcelFilteredBtn.textContent = 'Excel出力（選択中）';
  el.gasCodeBlock.textContent = GAS_CODE;
  el.settingsModal.classList.remove('hidden');
  syncBodyLock();
