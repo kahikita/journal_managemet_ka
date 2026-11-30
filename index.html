@@ -789,14 +789,23 @@
 
  <div class="g2">
  <div class="sub-box">
+ <div class="f-row">
  <span class="sub-t">タグ</span>
+ <button id="modalAiTagsBtn" type="button" class="btn btn-sm btn-soft"><span id="modalAiTagsText">AIでタグ自動生成</span></button>
+ </div>
  <div id="modalTagsList" class="tags"></div>
- <div class="ac-wrap">
- <input id="paperTagInput" type="text" class="input" placeholder="タグ入力（Enterまたはカンマ）" />
+ <div class="row-gap">
+ <div class="ac-wrap" style="flex:1;min-width:0;">
+ <input id="paperTagInput" type="text" class="input" placeholder="タグ入力（Enterまたは追加）" />
  <div id="tagAutocompleteBox" class="ac-list hidden"></div>
  </div>
+ <button id="modalAddTagBtn" type="button" class="btn btn-sm btn-out">追加</button>
+ </div>
  <div id="aiSuggestedTagsBox" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
+ <div class="f-row">
  <span class="lbl" style="color:var(--pri);">AI提案タグ（クリックで追加）</span>
+ <button id="addAllSugTagsBtn" type="button" class="link-btn acc">すべて追加</button>
+ </div>
  <div id="aiSuggestedTagsList" class="tags"></div>
  </div>
  </div>
@@ -1668,6 +1677,12 @@
  { type: 'OBJECT', properties: { studyDesign: { type: 'STRING' }, keyPoint: { type: 'STRING' }, conclusion: { type: 'STRING' }, suggestedTags: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['studyDesign', 'keyPoint', 'conclusion', 'suggestedTags'] }
  );
 
+ const aiGenerateTags = (ctx, existingTags) => callGemini(
+ 'あなたは学術論文の分類・タグ付けの専門家です。疾患領域・薬剤/介入・研究デザイン・主要評価項目などの観点から、検索しやすい短い日本語または英語略語のタグを3〜6個提案してください。既存の登録済みタグと意味が同じ場合は、表記ゆれを防ぐため既存タグの表記を優先してください。',
+ (existingTags.length ? '【既存の登録済みタグ一覧】\n' + existingTags.slice(0, 60).join(', ') + '\n\n' : '') + '【論文情報】\n' + ctx.slice(0, 12000),
+ { type: 'OBJECT', properties: { tags: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['tags'] }
+ );
+
  const aiDefineWord = (term) => callGemini(
  'あなたは学術論文読解の専門講師です。入力された用語を日本語で分かりやすく解説してください。',
  '用語「' + term + '」をJSONで解説してください。categoryは「専門用語」「統計・研究手法」「略語」「英語表現」「その他」から1つ選択。',
@@ -2446,16 +2461,62 @@
  };
 
  // Paper Modal Tags & PDF
- el.paperTagInput.oninput = () => {
+ function showTagAutocomplete() {
  const q = el.paperTagInput.value.trim().toLowerCase();
  const opts = getTagCounts().map(x => x[0]).filter(t => !state.mTags.includes(t) && (!q || t.toLowerCase().includes(q))).slice(0, 8);
- el.tagAutocompleteBox.classList.toggle('hidden', !q || !opts.length);
- if (q && opts.length) el.tagAutocompleteBox.innerHTML = opts.map(t => '<button type="button" data-ac="' + esc(t) + '" class="ac-item">' + esc(t) + '</button>').join('');
+ el.tagAutocompleteBox.classList.toggle('hidden', !opts.length);
+ if (opts.length) el.tagAutocompleteBox.innerHTML = opts.map(t => '<button type="button" data-ac="' + esc(t) + '" class="ac-item">' + esc(t) + '</button>').join('');
+ }
+ el.paperTagInput.oninput = showTagAutocomplete;
+ el.paperTagInput.onfocus = showTagAutocomplete;
+ el.paperTagInput.onblur = () => setTimeout(() => el.tagAutocompleteBox.classList.add('hidden'), 160);
+ const commitTagInput = () => {
+ if (el.paperTagInput.value.trim()) {
+ addModalTag(el.paperTagInput.value);
+ el.paperTagInput.value = '';
+ el.tagAutocompleteBox.classList.add('hidden');
+ }
  };
  el.paperTagInput.onkeydown = (e) => {
  if (e.key === 'Enter' || e.key === ',') {
  e.preventDefault();
- if (el.paperTagInput.value.trim()) { addModalTag(el.paperTagInput.value); el.paperTagInput.value = ''; el.tagAutocompleteBox.classList.add('hidden'); }
+ commitTagInput();
+ }
+ };
+ el.modalAddTagBtn.onclick = commitTagInput;
+ el.modalAiTagsBtn.onclick = async () => {
+ if (state.busy.aiT) return;
+ const ctx = [
+ el.paperFieldTitle.value.trim() && 'Title: ' + el.paperFieldTitle.value.trim(),
+ el.paperFieldJournal.value.trim() && 'Journal: ' + el.paperFieldJournal.value.trim(),
+ el.paperFieldDesign.value.trim() && 'Design: ' + el.paperFieldDesign.value.trim(),
+ el.paperFieldKeyPoint.value.trim() && 'KeyPoint: ' + el.paperFieldKeyPoint.value.trim(),
+ el.paperFieldConclusion.value.trim() && 'Conclusion: ' + el.paperFieldConclusion.value.trim(),
+ el.paperFieldAbstract.value.trim() && 'Abstract: ' + el.paperFieldAbstract.value.trim(),
+ state.mText && 'Text: ' + state.mText.slice(0, 8000)
+ ].filter(Boolean).join('\n\n');
+ if (ctx.length < 10) { toast('タイトルや要約・抄録を入力してから実行してください', 'error'); return; }
+ state.busy.aiT = true; el.modalAiTagsBtn.disabled = true; el.modalAiTagsText.textContent = 'AI生成中...';
+ try {
+ const existing = getTagCounts().map(x => x[0]);
+ const res = await aiGenerateTags(ctx, existing);
+ const generated = Array.isArray(res?.tags) ? res.tags.map(normTag).filter(Boolean) : [];
+ if (!generated.length) throw new Error('タグ候補を生成できませんでした');
+ state.mSugTags = Array.from(new Set(state.mSugTags.concat(generated)));
+ renderModalTags();
+ toast('タグ候補を ' + generated.length + ' 件生成しました', 'success');
+ } catch (err) {
+ toast('タグ生成エラー: ' + err.message, 'error');
+ } finally {
+ state.busy.aiT = false; el.modalAiTagsBtn.disabled = false; el.modalAiTagsText.textContent = 'AIでタグ自動生成';
+ }
+ };
+ el.addAllSugTagsBtn.onclick = () => {
+ const rem = state.mSugTags.filter(t => !state.mTags.includes(t));
+ if (rem.length) {
+ rem.forEach(t => state.mTags.push(t));
+ renderModalTags();
+ toast(rem.length + ' 件のタグを追加しました', 'success');
  }
  };
  el.modalTagsList.onclick = (e) => { const b = e.target.closest('[data-rm-tag]'); if (b) { state.mTags = state.mTags.filter(t => t !== b.dataset.rmTag); renderModalTags(); } };
