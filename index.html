@@ -414,6 +414,24 @@
  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
  padding: 9px 11px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border);
  }
+ .att-list { display: flex; flex-direction: column; gap: 6px; }
+ .att-row {
+ display: flex; align-items: center; justify-content: space-between; gap: 8px;
+ padding: 7px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
+ font-size: 12px;
+ }
+ .att-meta { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+ .att-type {
+ flex-shrink: 0; padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 700;
+ background: var(--soft); color: var(--muted); border: 1px solid var(--border);
+ }
+ .att-type.is-url { background: var(--sk-bg); color: var(--sk-tx); border-color: var(--sk-bd); }
+ .att-type.is-file { background: var(--pri-bg); color: var(--pri); border-color: var(--pri-bd); }
+ .att-link { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ a.att-link:hover { color: var(--pri); text-decoration: underline; }
+ .att-pending { font-size: 10.5px; color: var(--am-tx); background: var(--am-bg); border: 1px solid var(--am-bd); padding: 1px 6px; border-radius: 99px; flex-shrink: 0; }
+ .att-url-row { display: grid; grid-template-columns: 1fr; gap: 6px; }
+ @media (min-width: 768px) { .att-url-row { grid-template-columns: 1fr 1.6fr auto; } }
  .toasts {
  position: fixed; right: 16px; bottom: 16px; z-index: 95;
  display: flex; flex-direction: column; gap: 8px; width: 340px; max-width: calc(100vw - 32px); pointer-events: none;
@@ -833,6 +851,23 @@
  </div>
  </div>
 
+ <div class="sub-box">
+ <div class="f-row">
+ <span class="sub-t">参考文献・参考資料（複数添付可）</span>
+ <div style="display:flex;gap:6px;">
+ <input id="modalAttFileInput" type="file" multiple class="hidden" />
+ <button id="modalAddAttFileBtn" type="button" class="btn btn-sm btn-soft">+ ファイル追加</button>
+ </div>
+ </div>
+ <div id="modalAttachmentsList" class="att-list"></div>
+ <div class="att-url-row">
+ <input id="attNameInput" type="text" class="input" placeholder="資料名（任意）" />
+ <input id="attUrlInput" type="url" class="input" placeholder="参考URL（https://...）" />
+ <button id="modalAddAttUrlBtn" type="button" class="btn btn-sm btn-out">URL追加</button>
+ </div>
+ <p class="m-sub" style="margin:0;">PDF・画像・スライド等のファイル全般やURLを複数登録できます（GAS連携時は保存時に指定のGoogleドライブフォルダへ自動保存・上限25MB/件）。</p>
+ </div>
+
  <div class="g2">
  <div class="field"><label class="lbl" for="paperFieldAbstract">抄録（Abstract）</label><textarea id="paperFieldAbstract" class="textarea" rows="3"></textarea></div>
  <div class="field"><label class="lbl" for="paperFieldMemo">フリーメモ</label><textarea id="paperFieldMemo" class="textarea" rows="3"></textarea></div>
@@ -982,7 +1017,7 @@
 
  <div class="sub-box">
  <div class="f-row">
- <span class="sub-t">GAS用 Code.gs（Papers / Glossary / Drive保存・自動削除対応）</span>
+ <span class="sub-t">GAS用 Code.gs（Papers / Glossary / 本論文・参考資料Drive保存・自動削除対応）</span>
  <button id="copyGasCodeBtn" type="button" class="btn btn-sm btn-soft">Code.gsをコピー</button>
  </div>
  <ol class="steps-ol">
@@ -1031,7 +1066,8 @@
  'const PAPER_SHEET = "Papers";',
  'const GLOSSARY_SHEET = "Glossary";',
  'const DRIVE_FOLDER = "PaperBase_PDFs";',
- 'const PAPER_COLS = ["id","title","authors","year","journal","volume","issue","pages","doi","studyDesign","keyPoint","conclusion","tags","status","rating","memo","pdfUrl","abstract","createdAt","updatedAt"];',
+ 'const REF_DRIVE_FOLDER_ID = "1SzWsGefl9qPWgn6mtLujj6e0whhhieq8";',
+ 'const PAPER_COLS = ["id","title","authors","year","journal","volume","issue","pages","doi","studyDesign","keyPoint","conclusion","tags","status","rating","memo","pdfUrl","attachments","abstract","createdAt","updatedAt"];',
  'const WORD_COLS = ["id","term","reading","category","meaning","note","paperIds","pinned","createdAt","updatedAt"];',
  '',
  'function getSheet_(name, cols) {',
@@ -1048,48 +1084,64 @@
  ' var it = DriveApp.getFoldersByName(DRIVE_FOLDER);',
  ' return it.hasNext() ? it.next() : DriveApp.createFolder(DRIVE_FOLDER);',
  '}',
+ 'function getRefFolder_() {',
+ ' try { return DriveApp.getFolderById(REF_DRIVE_FOLDER_ID); }',
+ ' catch (_) { return getFolder_(); }',
+ '}',
  'function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }',
  'function trashPdfByUrl_(url) {',
  ' var u = String(url || "").trim();',
  ' if (!u) return;',
- ' var m = u.match(/\\/d\\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/);',
+ ' var m = u.match(/\/d\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/);',
  ' if (!m || !m[1]) return;',
  ' try {',
  ' var file = DriveApp.getFileById(m[1]);',
  ' var parents = file.getParents();',
  ' var isManaged = false;',
  ' while (parents.hasNext()) {',
- ' if (parents.next().getName() === DRIVE_FOLDER) { isManaged = true; break; }',
+ ' var p = parents.next();',
+ ' if (p.getName() === DRIVE_FOLDER || p.getId() === REF_DRIVE_FOLDER_ID) { isManaged = true; break; }',
  ' }',
  ' if (isManaged) file.setTrashed(true);',
  ' } catch (_) {}',
  '}',
- 'function toObj_(r, h, aF, bF, nF) {',
+ 'function parseJsonArr_(v) {',
+ ' if (Array.isArray(v)) return v;',
+ ' var s = String(v || "").trim();',
+ ' if (!s) return [];',
+ ' try { var p = JSON.parse(s); return Array.isArray(p) ? p : []; } catch (_) { return []; }',
+ '}',
+ 'function extractAttUrls_(raw) {',
+ ' return parseJsonArr_(raw).map(function(a){ return String((a && a.url) || "").trim(); }).filter(Boolean);',
+ '}',
+ 'function toObj_(r, h, aF, bF, nF, jF) {',
  ' var o = {};',
  ' h.forEach(function(k, i) {',
  ' if (!k) return; var v = r[i];',
- ' if (aF.indexOf(k) !== -1) { var sv = String(v || "").trim(); if (sv && sv[0] === "[") { try { var arr = JSON.parse(sv); if (Array.isArray(arr)) { o[k] = arr.map(function(s){return String(s).trim();}).filter(Boolean); return; } } catch(e){} } o[k] = sv ? sv.split(",").map(function(s){return s.replace(/^[\\\[\\\]"]+|[\\\[\\\]"]+$/g,"").trim();}).filter(Boolean) : []; }',
+ ' if (jF && jF.indexOf(k) !== -1) { o[k] = parseJsonArr_(v); }',
+ ' else if (aF.indexOf(k) !== -1) { var sv = String(v || "").trim(); if (sv && sv[0] === "[") { try { var arr = JSON.parse(sv); if (Array.isArray(arr)) { o[k] = arr.map(function(s){return String(s).trim();}).filter(Boolean); return; } } catch(e){} } o[k] = sv ? sv.split(",").map(function(s){return s.replace(/^[\\[\\]"]+|[\\[\\]"]+$/g,"").trim();}).filter(Boolean) : []; }',
  ' else if (bF.indexOf(k) !== -1) o[k] = (v === true || String(v).toLowerCase() === "true");',
  ' else if (nF.indexOf(k) !== -1) o[k] = Number(v) || 0;',
  ' else o[k] = (v !== undefined && v !== null) ? String(v) : "";',
  ' });',
  ' return o;',
  '}',
- 'function toRow_(o, h, aF, bF) {',
+ 'function toRow_(o, h, aF, bF, jF) {',
  ' return h.map(function(k) {',
+ ' if (jF && jF.indexOf(k) !== -1) return JSON.stringify(Array.isArray(o[k]) ? o[k] : []);',
  ' if (aF.indexOf(k) !== -1) return Array.isArray(o[k]) ? o[k].join(", ") : String(o[k] || "");',
  ' if (bF.indexOf(k) !== -1) return o[k] ? "true" : "false";',
  ' return (o[k] !== undefined && o[k] !== null) ? String(o[k]) : "";',
  ' });',
  '}',
- 'function readAll_(n, c, a, b, num) {',
+ 'function readAll_(n, c, a, b, num, jF) {',
  ' var sh = getSheet_(n, c), lr = sh.getLastRow(); if (lr <= 1) return [];',
  ' var h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
- ' return sh.getRange(2, 1, lr - 1, h.length).getValues().filter(function(r){return r[0];}).map(function(r){return toObj_(r, h, a, b, num);});',
+ ' return sh.getRange(2, 1, lr - 1, h.length).getValues().filter(function(r){return r[0];}).map(function(r){return toObj_(r, h, a, b, num, jF);});',
  '}',
- 'function upsert_(n, c, item, a, b) {',
+ 'function upsert_(n, c, item, a, b, jF) {',
  ' var sh = getSheet_(n, c), h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
- ' var row = toRow_(item, h, a, b), lr = sh.getLastRow();',
+ ' var row = toRow_(item, h, a, b, jF), lr = sh.getLastRow();',
  ' if (lr > 1) {',
  ' var ids = sh.getRange(2, 1, lr - 1, 1).getValues().map(function(r){return String(r[0]);});',
  ' var idx = ids.indexOf(String(item.id));',
@@ -1100,6 +1152,12 @@
  ' var oldUrl = String(sh.getRange(idx + 2, pdfCol + 1).getValue() || "").trim();',
  ' var newUrl = String(item.pdfUrl || "").trim();',
  ' if (oldUrl && oldUrl !== newUrl) trashPdfByUrl_(oldUrl);',
+ ' }',
+ ' var attCol = h.indexOf("attachments");',
+ ' if (attCol !== -1) {',
+ ' var oldUrls = extractAttUrls_(sh.getRange(idx + 2, attCol + 1).getValue());',
+ ' var newUrls = extractAttUrls_(item.attachments);',
+ ' oldUrls.forEach(function(u){ if (newUrls.indexOf(u) === -1) trashPdfByUrl_(u); });',
  ' }',
  ' }',
  ' sh.getRange(idx + 2, 1, 1, h.length).setValues([row]); return;',
@@ -1116,50 +1174,54 @@
  ' if (n === PAPER_SHEET) {',
  ' var pdfCol = h.indexOf("pdfUrl");',
  ' if (pdfCol !== -1) trashPdfByUrl_(sh.getRange(idx + 2, pdfCol + 1).getValue());',
+ ' var attCol = h.indexOf("attachments");',
+ ' if (attCol !== -1) extractAttUrls_(sh.getRange(idx + 2, attCol + 1).getValue()).forEach(trashPdfByUrl_);',
  ' }',
  ' sh.deleteRow(idx + 2);',
  ' }',
  '}',
- 'function replaceAll_(n, c, items, a, b) {',
+ 'function replaceAll_(n, c, items, a, b, jF) {',
  ' var sh = getSheet_(n, c), h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), c.length)).getValues()[0];',
  ' var lr = sh.getLastRow();',
  ' if (n === PAPER_SHEET && lr > 1) {',
- ' var oldRows = readAll_(PAPER_SHEET, PAPER_COLS, ["tags"], [], ["rating"]);',
+ ' var oldRows = readAll_(PAPER_SHEET, PAPER_COLS, ["tags"], [], ["rating"], ["attachments"]);',
  ' var keepUrls = {};',
- ' (items || []).forEach(function(it){ if (it && it.pdfUrl) keepUrls[String(it.pdfUrl).trim()] = true; });',
- ' oldRows.forEach(function(oldIt){ var u = String(oldIt.pdfUrl || "").trim(); if (u && !keepUrls[u]) trashPdfByUrl_(u); });',
+ ' (items || []).forEach(function(it){ if (!it) return; if (it.pdfUrl) keepUrls[String(it.pdfUrl).trim()] = true; extractAttUrls_(it.attachments).forEach(function(u){ keepUrls[u] = true; }); });',
+ ' oldRows.forEach(function(oldIt){ var u = String(oldIt.pdfUrl || "").trim(); if (u && !keepUrls[u]) trashPdfByUrl_(u); extractAttUrls_(oldIt.attachments).forEach(function(au){ if (!keepUrls[au]) trashPdfByUrl_(au); }); });',
  ' }',
  ' if (lr > 1) sh.getRange(2, 1, lr - 1, h.length).clearContent();',
- ' if (items && items.length) sh.getRange(2, 1, items.length, h.length).setValues(items.map(function(it){return toRow_(it, h, a, b);}));',
+ ' if (items && items.length) sh.getRange(2, 1, items.length, h.length).setValues(items.map(function(it){return toRow_(it, h, a, b, jF);}));',
  '}',
  'function doGet() {',
- ' try { return out_({ ok: true, status: "ok", papers: readAll_(PAPER_SHEET, PAPER_COLS, ["tags"], [], ["rating"]), glossary: readAll_(GLOSSARY_SHEET, WORD_COLS, ["paperIds"], ["pinned"], []) }); }',
+ ' try { return out_({ ok: true, status: "ok", papers: readAll_(PAPER_SHEET, PAPER_COLS, ["tags"], [], ["rating"], ["attachments"]), glossary: readAll_(GLOSSARY_SHEET, WORD_COLS, ["paperIds"], ["pinned"], [], []) }); }',
  ' catch (e) { return out_({ ok: false, error: e.message }); }',
  '}',
  'function doPost(e) {',
  ' try {',
  ' var b = JSON.parse((e && e.postData && e.postData.contents) || "{}");',
- ' if (b.action === "uploadPdf") {',
+ ' if (b.action === "uploadPdf" || b.action === "uploadFile") {',
  ' var raw = b.base64Data || b.base64 || b.pdfData || b.data || "";',
  ' var str = String(raw);',
- ' var clean = (str.indexOf(",") !== -1 ? str.split(",")[1] : str).replace(/\\s/g, "");',
- ' if (!clean) return out_({ ok: false, error: "PDFデータが空のため保存を中止しました" });',
+ ' var clean = (str.indexOf(",") !== -1 ? str.split(",")[1] : str).replace(/\s/g, "");',
+ ' if (!clean) return out_({ ok: false, error: "ファイルデータが空のため保存を中止しました" });',
  ' var bytes = Utilities.base64Decode(clean);',
- ' if (!bytes || bytes.length === 0) return out_({ ok: false, error: "PDFのデコード結果が0バイトのため保存を中止しました" });',
- ' var safe = String(b.fileName || ("paper_" + Date.now() + ".pdf")).replace(/[\\\\/:*?"<>|]/g, "_");',
- ' var f = getFolder_().createFile(Utilities.newBlob(bytes, "application/pdf", safe));',
+ ' if (!bytes || bytes.length === 0) return out_({ ok: false, error: "ファイルのデコード結果が0バイトのため保存を中止しました" });',
+ ' var mime = String(b.mimeType || (b.action === "uploadPdf" ? "application/pdf" : "application/octet-stream"));',
+ ' var safe = String(b.fileName || ("file_" + Date.now())).replace(/[\\/:*?"<>|]/g, "_");',
+ ' var folder = (b.target === "ref") ? getRefFolder_() : getFolder_();',
+ ' var f = folder.createFile(Utilities.newBlob(bytes, mime, safe));',
  ' f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);',
  ' return out_({ ok: true, url: f.getUrl(), fileId: f.getId() });',
  ' }',
  ' if (b.action === "syncAll") {',
- ' if (Array.isArray(b.papers)) replaceAll_(PAPER_SHEET, PAPER_COLS, b.papers, ["tags"], []);',
+ ' if (Array.isArray(b.papers)) replaceAll_(PAPER_SHEET, PAPER_COLS, b.papers, ["tags"], [], ["attachments"]);',
  ' var gl = Array.isArray(b.glossary) ? b.glossary : (Array.isArray(b.words) ? b.words : null);',
- ' if (gl) replaceAll_(GLOSSARY_SHEET, WORD_COLS, gl, ["paperIds"], ["pinned"]);',
+ ' if (gl) replaceAll_(GLOSSARY_SHEET, WORD_COLS, gl, ["paperIds"], ["pinned"], []);',
  ' return out_({ ok: true });',
  ' }',
- ' if (b.action === "savePaper" && b.paper && b.paper.id) { upsert_(PAPER_SHEET, PAPER_COLS, b.paper, ["tags"], []); return out_({ ok: true }); }',
+ ' if (b.action === "savePaper" && b.paper && b.paper.id) { upsert_(PAPER_SHEET, PAPER_COLS, b.paper, ["tags"], [], ["attachments"]); return out_({ ok: true }); }',
  ' if (b.action === "deletePaper" && b.id) { remove_(PAPER_SHEET, PAPER_COLS, b.id); return out_({ ok: true }); }',
- ' if (b.action === "saveWord" && b.word && b.word.id) { upsert_(GLOSSARY_SHEET, WORD_COLS, b.word, ["paperIds"], ["pinned"]); return out_({ ok: true }); }',
+ ' if (b.action === "saveWord" && b.word && b.word.id) { upsert_(GLOSSARY_SHEET, WORD_COLS, b.word, ["paperIds"], ["pinned"], []); return out_({ ok: true }); }',
  ' if (b.action === "deleteWord" && b.id) { remove_(GLOSSARY_SHEET, WORD_COLS, b.id); return out_({ ok: true }); }',
  ' return out_({ ok: false, error: "Unknown action" });',
  ' } catch (err) { return out_({ ok: false, error: err.message }); }',
@@ -1167,6 +1229,7 @@
  ].join('\n');
 
  const sessionPdfMap = new Map();
+ const sessionAttMap = new Map();
  let pdfJsPromise = null;
  let sheetJsPromise = null;
  let confirmResolve = null;
@@ -1178,7 +1241,7 @@
  settings: { gasUrl: '', autoSync: true, driveAutoSave: true, geminiApiKey: '', geminiModel: 'gemini-3.8-flash', paperView: 'grid', wordView: 'grid' },
  pf: { q: '', status: 'all', tags: [], mode: 'AND', exp: false, sort: 'createdDesc' },
  wf: { q: '', cat: 'all', pinOnly: false, exp: false, sort: 'pinnedDesc' },
- mRating: 0, mTags: [], mSugTags: [], mText: '', mAiWords: [],
+ mRating: 0, mTags: [], mSugTags: [], mText: '', mAiWords: [], mAttachments: [],
  draftPdf: { file: null, url: '', name: '', size: 0, owned: false },
  wPaperIds: [],
  busy: {}
@@ -1232,6 +1295,30 @@
  return '未読';
  }
 
+ function normAttachments(raw) {
+ let arr = raw;
+ if (typeof arr === 'string') {
+ const s = arr.trim();
+ if (s.startsWith('[')) {
+ try { arr = JSON.parse(s); } catch (_) { arr = []; }
+ } else { arr = []; }
+ }
+ if (!Array.isArray(arr)) return [];
+ return arr.map(a => {
+ if (!a || typeof a !== 'object') return null;
+ const url = String(a.url || '').trim();
+ const name = String(a.name || url || '無題の資料').trim();
+ if (!name && !url) return null;
+ return {
+ id: String(a.id || genId('att')),
+ name,
+ url,
+ type: a.type === 'file' ? 'file' : 'url',
+ mimeType: String(a.mimeType || '').trim()
+ };
+ }).filter(Boolean);
+ }
+
  function normPaper(r) {
  r = r || {};
  const tags = parseStrArray(r.tags, normTag);
@@ -1253,6 +1340,7 @@
  rating: Math.max(0, Math.min(5, parseInt(r.rating, 10) || 0)),
  memo: String(r.memo || '').trim(),
  pdfUrl: String(r.pdfUrl || r.fileUrl || '').trim(),
+ attachments: normAttachments(r.attachments),
  abstract: String(r.abstract || '').trim(),
  createdAt: r.createdAt || new Date().toISOString(),
  updatedAt: r.updatedAt || r.createdAt || new Date().toISOString()
@@ -1381,7 +1469,7 @@
  if (!ok) return false;
  }
  if (q) {
- const hay = [p.title, p.authors, p.journal, p.doi, p.studyDesign, p.keyPoint, p.conclusion, p.memo, (p.tags || []).join(' ')].join(' ').toLowerCase();
+ const hay = [p.title, p.authors, p.journal, p.doi, p.studyDesign, p.keyPoint, p.conclusion, p.memo, (p.tags || []).join(' '), (p.attachments || []).map(a => a.name).join(' ')].join(' ').toLowerCase();
  if (!hay.includes(q)) return false;
  }
  return true;
@@ -1413,13 +1501,14 @@
 
  // Excel (.xlsx) Export with 2 sheets, column widths, and UTF-8 BOM CSV fallback
  function buildPaperRows(list) {
- const header = ['ステータス', 'タイトル', '著者', '出版年', '掲載雑誌', '巻・号・ページ', 'DOI / PubMed', '研究デザイン', '最大のポイント', '結論', 'タグ', '評価', 'PDFリンク', 'メモ', '登録日'];
+ const header = ['ステータス', 'タイトル', '著者', '出版年', '掲載雑誌', '巻・号・ページ', 'DOI / PubMed', '研究デザイン', '最大のポイント', '結論', 'タグ', '評価', 'PDFリンク', '参考文献・資料', 'メモ', '登録日'];
  const rows = list.map(p => {
  const vi = p.volume ? (p.volume + (p.issue ? '(' + p.issue + ')' : '') + (p.pages ? ':' + p.pages : '')) : (p.pages || '');
+ const atts = (p.attachments || []).map(a => a.url ? (a.name + ' (' + a.url + ')') : a.name).join('\n');
  return [
  p.status, p.title, p.authors, p.year, p.journal, vi, p.doi,
  p.studyDesign, p.keyPoint, p.conclusion, (p.tags || []).join(', '),
- p.rating ? '★'.repeat(p.rating) : '', p.pdfUrl, p.memo, fmtDate(p.createdAt)
+ p.rating ? '★'.repeat(p.rating) : '', p.pdfUrl, atts, p.memo, fmtDate(p.createdAt)
  ];
  });
  return [header].concat(rows);
@@ -1465,7 +1554,7 @@
  wsP['!cols'] = [
  { wch: 10 }, { wch: 42 }, { wch: 24 }, { wch: 8 }, { wch: 24 },
  { wch: 14 }, { wch: 22 }, { wch: 24 }, { wch: 42 }, { wch: 46 },
- { wch: 20 }, { wch: 8 }, { wch: 30 }, { wch: 32 }, { wch: 12 }
+ { wch: 20 }, { wch: 8 }, { wch: 30 }, { wch: 36 }, { wch: 32 }, { wch: 12 }
  ];
  XLSX.utils.book_append_sheet(wb, wsP, '文献一覧');
 
@@ -1649,6 +1738,28 @@
  const safe = (title || file.name.replace(/\.pdf$/i, '') || 'paper').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) + '.pdf';
  const res = await gasPost({ action: 'uploadPdf', fileName: safe, base64Data: b64 });
  if (!res || !res.url) throw new Error('Drive URL取得失敗');
+ return res.url;
+ }
+
+ async function uploadAttachmentToGas(file, paperTitle) {
+ if (file.size > MAX_PDF) throw new Error('ファイルサイズが25MBを超えています: ' + file.name);
+ const b64 = await new Promise((resolve, reject) => {
+ const r = new FileReader();
+ r.onload = () => { const s = String(r.result || ''); resolve(s.slice(s.indexOf(',') + 1)); };
+ r.onerror = () => reject(new Error('ファイル読み込み失敗: ' + file.name));
+ r.readAsDataURL(file);
+ });
+ const prefix = (paperTitle || '').replace(/[\\/:*?"<>|]/g, '_').slice(0, 30).trim();
+ const orig = String(file.name || 'file').replace(/[\\/:*?"<>|]/g, '_');
+ const safe = prefix ? (prefix + '_' + orig) : orig;
+ const res = await gasPost({
+ action: 'uploadFile',
+ target: 'ref',
+ fileName: safe,
+ mimeType: file.type || 'application/octet-stream',
+ base64Data: b64
+ });
+ if (!res || !res.url) throw new Error('Drive URL取得失敗: ' + file.name);
  return res.url;
  }
 
@@ -1883,7 +1994,7 @@
  const vi = p.volume ? (p.volume + (p.issue ? '(' + p.issue + ')' : '') + (p.pages ? ':' + p.pages : '')) : (p.pages || '');
  if (fmt === 'vancouver') return [p.authors && p.authors + '.', p.title && p.title + '.', p.journal && p.journal + '.', p.year ? p.year + (vi ? ';' + vi + '.' : '.') : (vi && vi + '.'), p.doi && 'doi:' + p.doi].filter(Boolean).join(' ');
  if (fmt === 'apa') return [p.authors ? p.authors + (p.year ? ' (' + p.year + ').' : '.') : (p.year && '(' + p.year + ').'), p.title && p.title + '.', p.journal && p.journal + (vi ? ', ' + vi + '.' : '.'), p.doi && (p.doi.startsWith('PMID:') ? p.doi : 'https://doi.org/' + p.doi)].filter(Boolean).join(' ');
- return ['### ' + (p.title || '無題'), '- **著者**: ' + (p.authors || '-'), '- **雑誌・年**: ' + ([p.journal, p.year, vi].filter(Boolean).join(' ') || '-'), '- **DOI/PMID**: ' + (p.doi || '-'), '- **研究デザイン**: ' + (p.studyDesign || '-'), '- **最大のポイント**: ' + (p.keyPoint || '-'), '- **結論**: ' + (p.conclusion || '-'), '- **タグ**: ' + (p.tags?.length ? p.tags.map(t => '#' + t).join(' ') : '-')].join('\n');
+ return ['### ' + (p.title || '無題'), '- **著者**: ' + (p.authors || '-'), '- **雑誌・年**: ' + ([p.journal, p.year, vi].filter(Boolean).join(' ') || '-'), '- **DOI/PMID**: ' + (p.doi || '-'), '- **研究デザイン**: ' + (p.studyDesign || '-'), '- **最大のポイント**: ' + (p.keyPoint || '-'), '- **結論**: ' + (p.conclusion || '-'), '- **タグ**: ' + (p.tags?.length ? p.tags.map(t => '#' + t).join(' ') : '-')].concat(p.attachments?.length ? ['- **参考文献・資料**:\n' + p.attachments.map(a => '  - ' + (a.url ? '[' + a.name + '](' + a.url + ')' : a.name)).join('\n')] : []).join('\n');
  }
 
  // Rendering
@@ -1983,7 +2094,10 @@
  (p.conclusion ? '<div class="box-con"><b>結論</b><p>' + esc(p.conclusion) + '</p></div>' : '') +
  (p.tags.length ? '<div class="tags">' + p.tags.map(t => '<span class="tag">' + esc(t) + '</span>').join('') + '</div>' : '') +
  '</div><div class="card-foot">' +
- (pdf ? '<a href="' + esc(pdf.url) + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-soft">' + (pdf.tmp ? 'PDFを開く（一時）' : 'PDFを開く') + '</a>' : '<span></span>') +
+ '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' +
+ (pdf ? '<a href="' + esc(pdf.url) + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-soft">' + (pdf.tmp ? 'PDFを開く（一時）' : 'PDFを開く') + '</a>' : '') +
+ (p.attachments && p.attachments.length ? '<button type="button" data-open-p="' + esc(p.id) + '" class="btn btn-sm btn-out">資料 ' + p.attachments.length + '件</button>' : '') +
+ '</div>' +
  '<div class="c-acts"><button type="button" data-cite="' + esc(p.id) + '" class="btn btn-sm btn-out">引用コピー</button>' +
  '<button type="button" data-open-p="' + esc(p.id) + '" class="btn btn-sm btn-out">詳細・編集</button></div></div></article>';
  }).join('');
@@ -2074,6 +2188,31 @@
  el.modalOpenPdfLink.classList.toggle('hidden', !u);
  if (u) el.modalOpenPdfLink.href = u;
  }
+ function releasePendingAtts(keep) {
+ (state.mAttachments || []).forEach(a => {
+ if (a.tempUrl && !a.owned && !keep) URL.revokeObjectURL(a.tempUrl);
+ });
+ state.mAttachments = [];
+ }
+ function renderModalAttachments() {
+ const list = state.mAttachments || [];
+ if (!list.length) {
+ el.modalAttachmentsList.innerHTML = '<span style="font-size:12px;color:var(--light);">参考資料はまだありません</span>';
+ return;
+ }
+ el.modalAttachmentsList.innerHTML = list.map(a => {
+ const href = a.url || a.tempUrl || '';
+ const isFile = a.type === 'file';
+ const label = esc(a.name || href || '無題の資料');
+ const nameHtml = href
+ ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" class="att-link" title="' + label + '">' + label + '</a>'
+ : '<span class="att-link" title="' + label + '">' + label + '</span>';
+ const badge = a.file
+ ? '<span class="att-pending">' + (state.settings.gasUrl ? '保存時Drive転送' : '一時添付') + (a.size ? ' (' + fmtBytes(a.size) + ')' : '') + '</span>'
+ : (!a.url && a.tempUrl ? '<span class="att-pending">一時プレビュー</span>' : '');
+ return '<div class="att-row"><div class="att-meta"><span class="att-type ' + (isFile ? 'is-file' : 'is-url') + '">' + (isFile ? 'ファイル' : 'URL') + '</span>' + nameHtml + badge + '</div><button type="button" data-rm-att="' + esc(a.id) + '" class="ico-btn danger" style="width:26px;height:26px;flex-shrink:0;" title="削除">&times;</button></div>';
+ }).join('');
+ }
  function renderModalRating() {
  el.paperRatingStars.querySelectorAll('[data-star]').forEach(b => b.classList.toggle('on', parseInt(b.dataset.star, 10) <= state.mRating));
  }
@@ -2140,6 +2279,13 @@
  state.mSugTags = Array.isArray(p?.suggestedTags) ? p.suggestedTags.slice() : [];
  state.mText = text || '';
  state.mAiWords = [];
+ releasePendingAtts(false);
+ state.mAttachments = (Array.isArray(p?.attachments) ? p.attachments : []).map(a => {
+ const s = sessionAttMap.get(a.id);
+ return Object.assign({}, a, s ? { tempUrl: s.url, file: s.file || null, size: s.file ? s.file.size : 0, owned: true } : {});
+ });
+ el.attNameInput.value = '';
+ el.attUrlInput.value = '';
 
  if (file) setDraftPdf(file);
  else if (isEdit && p?.id && sessionPdfMap.has(p.id)) {
@@ -2147,13 +2293,14 @@
  state.draftPdf = { file: s.file || null, url: s.url, name: s.name, size: s.file ? s.file.size : 0, owned: true };
  }
  el.deletePaperBtn.classList.toggle('hidden', !isEdit);
- updateDoiLink(); renderModalRating(); renderModalTags(); renderModalPdfUI(); renderPaperModalWords(); renderAiWordCands();
+ updateDoiLink(); renderModalRating(); renderModalTags(); renderModalPdfUI(); renderModalAttachments(); renderPaperModalWords(); renderAiWordCands();
  el.paperModal.classList.remove('hidden');
  syncBodyLock();
  }
 
  function closePaperModal() {
  releaseDraftPdf(false);
+ releasePendingAtts(false);
  state.mText = ''; state.mAiWords = [];
  el.paperModal.classList.add('hidden');
  el.tagAutocompleteBox.classList.add('hidden');
@@ -2165,7 +2312,7 @@
  title: el.paperFieldTitle.value.trim(), authors: el.paperFieldAuthors.value.trim(), year: el.paperFieldYear.value.trim(),
  journal: el.paperFieldJournal.value.trim(), volume: el.paperFieldVolume.value.trim(), issue: el.paperFieldIssue.value.trim(),
  pages: el.paperFieldPages.value.trim(), doi: cleanDoi(el.paperFieldDoi.value), studyDesign: el.paperFieldDesign.value.trim(),
- keyPoint: el.paperFieldKeyPoint.value.trim(), conclusion: el.paperFieldConclusion.value.trim(), tags: state.mTags.slice()
+ keyPoint: el.paperFieldKeyPoint.value.trim(), conclusion: el.paperFieldConclusion.value.trim(), tags: state.mTags.slice(), attachments: (state.mAttachments || []).map(a => ({ id: a.id, name: a.name, url: a.url, type: a.type, mimeType: a.mimeType || '' }))
  };
  }
 
@@ -2175,6 +2322,12 @@
  const title = el.paperFieldTitle.value.trim();
  if (!title) { toast('論文タイトルを入力してください', 'error'); return; }
  if (el.paperTagInput.value.trim()) { addModalTag(el.paperTagInput.value); el.paperTagInput.value = ''; }
+ if (el.attUrlInput.value.trim()) {
+ let u = el.attUrlInput.value.trim();
+ if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+ state.mAttachments.push({ id: genId('att'), name: el.attNameInput.value.trim() || u, url: u, type: 'url', mimeType: '' });
+ el.attNameInput.value = ''; el.attUrlInput.value = '';
+ }
 
  state.busy.saveP = true; el.savePaperBtn.disabled = true; el.savePaperBtnText.textContent = '保存中...';
  try {
@@ -2189,6 +2342,34 @@
  sessionPdfMap.set(id, { url: state.draftPdf.url, name: state.draftPdf.name, file: state.draftPdf.file });
  state.draftPdf.owned = true;
  }
+ const pendingFiles = (state.mAttachments || []).filter(a => a.file);
+ if (pendingFiles.length && state.settings.gasUrl && el.modalDriveUploadCheck.checked) {
+ let okCnt = 0;
+ for (let i = 0; i < pendingFiles.length; i++) {
+ const a = pendingFiles[i];
+ el.savePaperBtnText.textContent = '資料保存中 (' + (i + 1) + '/' + pendingFiles.length + ')...';
+ try {
+ a.url = await uploadAttachmentToGas(a.file, title);
+ a.file = null;
+ if (a.tempUrl && !a.owned) URL.revokeObjectURL(a.tempUrl);
+ a.tempUrl = '';
+ sessionAttMap.delete(a.id);
+ okCnt++;
+ } catch (err) {
+ toast('資料のDrive保存失敗（一時保持）: ' + err.message, 'error');
+ }
+ }
+ if (okCnt) toast('参考資料 ' + okCnt + '件をGoogleドライブへ保存しました', 'success');
+ }
+ (state.mAttachments || []).forEach(a => {
+ if (a.tempUrl && !a.url) {
+ sessionAttMap.set(a.id, { url: a.tempUrl, name: a.name, file: a.file || null, mimeType: a.mimeType || '' });
+ a.owned = true;
+ }
+ });
+ const cleanAttachments = (state.mAttachments || []).map(a => ({
+ id: a.id, name: a.name, url: a.url || '', type: a.type === 'file' ? 'file' : 'url', mimeType: a.mimeType || ''
+ }));
  const now = new Date().toISOString();
  const idx = state.papers.findIndex(p => p.id === id);
  const obj = normPaper({
@@ -2196,11 +2377,11 @@
  volume: el.paperFieldVolume.value, issue: el.paperFieldIssue.value, pages: el.paperFieldPages.value,
  doi: el.paperFieldDoi.value, status: el.paperFieldStatus.value, rating: state.mRating,
  studyDesign: el.paperFieldDesign.value, keyPoint: el.paperFieldKeyPoint.value, conclusion: el.paperFieldConclusion.value,
- tags: state.mTags, pdfUrl, abstract: el.paperFieldAbstract.value, memo: el.paperFieldMemo.value,
+ tags: state.mTags, pdfUrl, attachments: cleanAttachments, abstract: el.paperFieldAbstract.value, memo: el.paperFieldMemo.value,
  createdAt: idx >= 0 ? state.papers[idx].createdAt : now, updatedAt: now
  });
  if (idx >= 0) state.papers[idx] = obj; else state.papers.unshift(obj);
- saveLocal(); renderAll(); releaseDraftPdf(true); closePaperModal();
+ saveLocal(); renderAll(); releaseDraftPdf(true); releasePendingAtts(true); closePaperModal();
  toast(idx >= 0 ? '文献を更新しました' : '文献を登録しました', 'success');
  await autoSync({ action: 'savePaper', paper: obj });
  } finally {
@@ -2213,6 +2394,7 @@
  const p = state.papers.find(x => x.id === id);
  if (!(await confirmBox('文献を削除', '「' + (p?.title || 'この文献') + '」を削除しますか？', '削除する'))) return;
  if (sessionPdfMap.has(id)) { URL.revokeObjectURL(sessionPdfMap.get(id).url); sessionPdfMap.delete(id); }
+ if (p && Array.isArray(p.attachments)) { p.attachments.forEach(a => { if (sessionAttMap.has(a.id)) { URL.revokeObjectURL(sessionAttMap.get(a.id).url); sessionAttMap.delete(a.id); } }); }
  state.papers = state.papers.filter(x => x.id !== id);
  saveLocal(); renderAll(); closePaperModal();
  toast('文献を削除しました', 'success');
@@ -2539,6 +2721,39 @@
  el.modalSelectPdfBtn.onclick = () => el.modalPdfFileInput.click();
  el.modalPdfFileInput.onchange = (e) => { if (e.target.files?.[0]) { setDraftPdf(e.target.files[0]); renderModalPdfUI(); toast('PDFを添付しました'); } el.modalPdfFileInput.value = ''; };
  el.modalClearDraftPdfBtn.onclick = () => { releaseDraftPdf(false); renderModalPdfUI(); };
+ el.modalAddAttFileBtn.onclick = () => el.modalAttFileInput.click();
+ el.modalAttFileInput.onchange = (e) => {
+ const files = Array.from(e.target.files || []);
+ let added = 0;
+ files.forEach(f => {
+ if (f.size > MAX_PDF) { toast('25MBを超えるためスキップしました: ' + f.name, 'error'); return; }
+ state.mAttachments.push({
+ id: genId('att'), name: f.name, url: '', type: 'file', mimeType: f.type || '',
+ file: f, tempUrl: URL.createObjectURL(f), size: f.size, owned: false
+ });
+ added++;
+ });
+ if (added) { renderModalAttachments(); toast('参考資料を ' + added + '件追加しました（保存時に反映）'); }
+ el.modalAttFileInput.value = '';
+ };
+ const commitAttUrl = () => {
+ let u = el.attUrlInput.value.trim();
+ if (!u) { toast('参考URLを入力してください', 'error'); return; }
+ if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+ const name = el.attNameInput.value.trim() || u;
+ state.mAttachments.push({ id: genId('att'), name, url: u, type: 'url', mimeType: '' });
+ el.attNameInput.value = ''; el.attUrlInput.value = '';
+ renderModalAttachments();
+ };
+ el.modalAddAttUrlBtn.onclick = commitAttUrl;
+ el.attUrlInput.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); commitAttUrl(); } };
+ el.modalAttachmentsList.onclick = (e) => {
+ const b = e.target.closest('[data-rm-att]'); if (!b) return;
+ const target = state.mAttachments.find(a => a.id === b.dataset.rmAtt);
+ if (target && target.tempUrl && !target.owned) URL.revokeObjectURL(target.tempUrl);
+ state.mAttachments = state.mAttachments.filter(a => a.id !== b.dataset.rmAtt);
+ renderModalAttachments();
+ };
 
  // Paper Modal Glossary & Citations
  el.addWordFromPaperBtn.onclick = () => { const pid = el.paperFieldId.value; if (!pid) toast('先に文献を保存すると自動紐づけされます'); openWordModal(null, pid); };
